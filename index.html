@@ -30,6 +30,17 @@
   .def { font-size: 13px; color: var(--ink-soft); line-height: 1.5; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; display: none; }
   .toggle { background: none; border: none; cursor: pointer; color: var(--accent); font-family: 'Space Mono', monospace; font-size: 11px; text-transform: uppercase; padding: 0; margin-top: 8px; display: block; }
   a.fuente { color: var(--accent); font-size: 12px; text-decoration: none; }
+  /* Bandas cambiarias BCRA */
+  .bandas-card { grid-column: 1 / -1; }
+  .bandas-fields { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 10px; }
+  .bandas-fields .k { font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .bandas-fields .v { font-family: 'Space Mono', monospace; font-size: 22px; margin-top: 3px; }
+  .bandas-fields .s { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+  .bandas-barra { position: relative; height: 10px; border-radius: 5px; margin: 26px 6px 22px; background: linear-gradient(90deg, rgba(47,125,79,0.35), rgba(124,136,145,0.18) 50%, rgba(178,58,58,0.35)); }
+  .bandas-barra .m { position: absolute; top: -18px; transform: translateX(-50%); font-family: 'Space Mono', monospace; font-size: 10px; color: var(--ink); white-space: nowrap; }
+  .bandas-barra .m::after { content: ""; position: absolute; left: 50%; top: 15px; width: 2px; height: 16px; background: var(--ink); transform: translateX(-50%); }
+  .bandas-barra .ext { position: absolute; top: 14px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); }
+  .def code { font-family: 'Space Mono', monospace; font-size: 12px; background: #F3F1EA; padding: 1px 5px; border-radius: 3px; }
   .footer-note { margin-top: 30px; font-size: 11px; color: var(--muted); text-align: center; }
 
   /* Calendario EEUU */
@@ -128,6 +139,7 @@
   <div class="section">
     <div class="section-title">Tipos de cambio</div>
     <div class="grid" id="tipos-cambio"></div>
+    <div class="grid" id="bandas-cambiarias" style="margin-top:14px;"></div>
   </div>
 
   <div class="section">
@@ -203,7 +215,7 @@
     <div class="cal-grid" id="calendario-eeuu"></div>
   </div>
 
-  <div class="footer-note">Tipos de cambio, Riesgo país, Normativa Comex y Mercado (petróleo, oro, bitcoin, euro-dólar y granos Chicago): consulta en vivo · Calendario EEUU: consenso y fecha en vivo (ForexFactory) la semana de cada publicación · Granos locales (BCR) e INDEC: enlace directo a la fuente oficial</div>
+  <div class="footer-note">Tipos de cambio, Bandas cambiarias (BCRA), Riesgo país, Normativa Comex y Mercado (petróleo, oro, bitcoin, euro-dólar y granos Chicago): consulta en vivo · Calendario EEUU: consenso y fecha en vivo (ForexFactory) la semana de cada publicación · Granos locales (BCR) e INDEC: enlace directo a la fuente oficial</div>
 </div>
 
 <script>
@@ -220,7 +232,7 @@ document.getElementById("fecha-hoy").textContent = "Actualizado — " + new Date
 // ═════════════════════════════════════════════════════════════════════════════
 // ESTADO COMPARTIDO DEL PANEL + HELPERS (para el recuadro RESUMEN y para MERCADO)
 // ═════════════════════════════════════════════════════════════════════════════
-const PANEL = { dolares: null, dolarHist: null, riesgo: null, rem: null, mercado: null, eeuu: null, granosAR: null, brecha: null, tasas: null, normativa: null, indec: null, noticias: null };
+const PANEL = { dolares: null, dolarHist: null, riesgo: null, rem: null, mercado: null, eeuu: null, granosAR: null, brecha: null, tasas: null, normativa: null, indec: null, noticias: null, bandas: null };
 
 function pct(a, b) { return (b == null || b === 0 || a == null) ? null : Math.round(((a - b) / b) * 1000) / 10; }
 function pctAbs(v) { return v == null ? "—" : Math.abs(v).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + "%"; }
@@ -735,7 +747,13 @@ function renderResumen() {
         (b.dif ? ` (${b.dif > 0 ? "se amplió" : "se achicó"} ${Math.abs(b.dif).toLocaleString("es-AR", { maximumFractionDigits: 1 })} pp desde la última consulta)` : "") +
         (b.valor < 5 ? ", un nivel contenido que no marca tensión cambiaria." : b.valor > 15 ? ", un nivel que ya expresa presión sobre el tipo de cambio." : ".");
     }
+    if (PANEL.bandas && PANEL.bandas.aTecho != null) {
+      const bd = PANEL.bandas;
+      f += ` Frente a las <b>bandas del BCRA</b> (piso ${money(Math.round(bd.inf))}, techo ${money(Math.round(bd.sup))} al ${fmtFechaCorta(bd.fecha)}), el mayorista tiene un margen de ${pctAbs(bd.aTecho)} hasta el techo` +
+        (bd.aTecho < 5 ? ", muy cerca de la zona de intervención." : bd.aTecho > 20 ? ": lejos de la zona de intervención." : ".");
+    }
     S("Panorama cambiario", f);
+    if (PANEL.bandas && PANEL.bandas.aTecho != null && PANEL.bandas.aTecho < 5) alertas.push(`Bandas BCRA: el mayorista está a solo ${pctAbs(PANEL.bandas.aTecho)} del techo (${money(Math.round(PANEL.bandas.sup))}).`);
     if (H && H.varSem != null && Math.abs(H.varSem) >= 2) alertas.push(`Dólar mayorista: ${palabraMov(H.varSem)} ${pctAbs(H.varSem)} en la semana.`);
   }
 
@@ -1087,6 +1105,77 @@ async function cargarTiposCambio() {
 }
 
 cargarTiposCambio();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BANDAS CAMBIARIAS del BCRA (límite superior e inferior, $ por USD).
+// Fuente: el mismo archivo de datos que usa la página "Principales indicadores"
+// del BCRA (bcra.gob.ar/estadisticas-indicadores) → series 7929 (límite superior),
+// 7928 (límite inferior) y 272 (dólar mayorista Com. A 3500). Se lee a través del
+// puente propio del panel (el BCRA no permite lectura directa desde el navegador).
+// ─────────────────────────────────────────────────────────────────────────────
+const BCRA_PV_URL = "https://www.bcra.gob.ar/api/endpoints/principales-variables-ultimas.php";
+const BCRA_PV_PAGINA = "https://www.bcra.gob.ar/estadisticas-indicadores/";
+
+const BANDAS_DEF = `
+  <b>Qué son.</b> Desde el 14/04/2025 el dólar mayorista flota libremente <b>dentro de un rango</b> que fija el BCRA. Si toca el <b>límite superior</b>, el BCRA vende dólares (protege contra una <b>depreciación</b> brusca del peso); si toca el <b>límite inferior</b>, compra dólares (protege contra una <b>apreciación</b> excesiva). No es un régimen definitivo: funciona como transición hacia una flotación más flexible.<br/><br/>
+  <b>Etapa 1 (abril–diciembre 2025): deslizamiento fijo del 1% mensual.</b> Rango inicial $1.000–$1.400, con t = meses transcurridos:<br/>
+  &nbsp;&nbsp;· Banda superior (sube 1% por mes): <code>BS<sub>t</sub> = 1.400 × (1,01)<sup>t</sup></code><br/>
+  &nbsp;&nbsp;· Banda inferior (baja 1% por mes): <code>BI<sub>t</sub> = 1.000 × (0,99)<sup>t</sup></code><br/>
+  Por ser una curva geométrica decreciente, el piso se acerca a cero pero nunca lo toca.<br/><br/>
+  <b>Etapa 2 (desde enero de 2026, vigente): ajuste por inflación.</b> Ambos límites se mueven cada mes al ritmo del <b>último IPC del INDEC, con dos meses de rezago (t−2)</b>, repartido en ajustes diarios a lo largo del mes: el techo sube y el piso baja en esa proporción. Aproximadamente: <code>BS<sub>t</sub> = BS<sub>t−1</sub> × (1 + IPC<sub>t−2</sub>)</code>. Por eso las fórmulas de la etapa 1 ya no reproducen los valores actuales.<br/><br/>
+  <b>Cómo leer la tarjeta:</b> la distancia del mayorista al techo indica cuánto margen tiene el dólar para subir antes de que intervenga el BCRA.<br/><br/>
+  <a class="fuente" href="${BCRA_PV_PAGINA}" target="_blank" rel="noreferrer">Fuente: BCRA · Principales indicadores ↗</a> &nbsp;·&nbsp; <a class="fuente" href="https://www.bcra.gob.ar/regimen-de-bandas-cambiarias/" target="_blank" rel="noreferrer">BCRA · Régimen de bandas cambiarias ↗</a>`;
+
+async function cargarBandas() {
+  const cont = document.getElementById("bandas-cambiarias");
+  if (!cont) return;
+  cont.innerHTML = `<div class="card bandas-card"><div class="label">Bandas cambiarias BCRA</div><div class="fecha-dato" style="margin-top:6px;">Consultando el BCRA…</div></div>`;
+  try {
+    const txt = await proxyText(BCRA_PV_URL + "?t=" + Date.now());
+    const j = JSON.parse(txt);
+    const sr = (j && j.series) || {};
+    const sup = sr["7929"], inf = sr["7928"], may = sr["272"];
+    if (!sup || !inf || !isFinite(sup.valor) || !isFinite(inf.valor)) throw new Error("el BCRA no trajo las series de bandas");
+    const BS = Number(sup.valor), BI = Number(inf.valor), M = may && isFinite(may.valor) ? Number(may.valor) : null;
+    const aTecho = M ? Math.round(((BS - M) / M) * 1000) / 10 : null; // % que debería subir el mayorista
+    const aPiso = M ? Math.round(((M - BI) / M) * 1000) / 10 : null;  // % que debería caer
+    PANEL.bandas = { sup: BS, inf: BI, fecha: sup.fecha, may: M, fechaMay: may ? may.fecha : null, aTecho, aPiso };
+
+    const n2 = (v) => Number(v).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const posM = M ? Math.max(0, Math.min(100, ((M - BI) / (BS - BI)) * 100)) : null;
+    const colorTecho = aTecho == null ? "var(--muted)" : aTecho < 5 ? "var(--neg)" : aTecho < 12 ? "var(--accent)" : "var(--pos)";
+
+    cont.innerHTML = `
+      <div class="card bandas-card">
+        <div class="label">Bandas cambiarias BCRA — límites de intervención ($ por USD)</div>
+        <div class="bandas-fields">
+          <div><div class="k">Límite inferior (piso)</div><div class="v">$ ${n2(BI)}</div><div class="s">${aPiso != null ? "el mayorista debería caer " + pctAbs(aPiso) + " para tocarlo" : ""}</div></div>
+          <div><div class="k">Dólar mayorista (A 3500)</div><div class="v">${M ? "$ " + n2(M) : "—"}</div><div class="s">${may ? "al " + fmtFechaCorta(may.fecha) : ""}</div></div>
+          <div><div class="k">Límite superior (techo)</div><div class="v">$ ${n2(BS)}</div><div class="s" style="color:${colorTecho};">${aTecho != null ? "margen hasta el techo: <b>" + pctAbs(aTecho) + "</b>" : ""}</div></div>
+        </div>
+        ${posM != null ? `
+        <div class="bandas-barra">
+          <div class="m" style="left:${posM}%;">mayorista</div>
+          <div class="ext" style="left:0;">piso</div>
+          <div class="ext" style="right:0;">techo</div>
+        </div>` : ""}
+        <div class="fecha-dato">Bandas al ${fmtFechaCorta(sup.fecha)} · Fuente: BCRA, Principales indicadores (series 7928/7929/272)</div>
+        <button class="toggle" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'block' ? 'none' : 'block'">¿Qué es esto? · Fórmulas ▾</button>
+        <div class="def">${BANDAS_DEF}</div>
+      </div>`;
+    renderResumen();
+  } catch (e) {
+    cont.innerHTML = `
+      <div class="card bandas-card">
+        <div class="label">Bandas cambiarias BCRA</div>
+        <div class="fecha-dato" style="margin-top:6px;">No se pudo consultar el BCRA ahora mismo (${(e && e.message) || e}).</div>
+        <a class="fuente" href="${BCRA_PV_PAGINA}" target="_blank" rel="noreferrer" style="display:block;margin-top:8px;">Ver bandas en el sitio del BCRA ↗</a>
+        <button class="toggle" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'block' ? 'none' : 'block'">¿Qué es esto? · Fórmulas ▾</button>
+        <div class="def">${BANDAS_DEF}</div>
+      </div>`;
+  }
+}
+cargarBandas();
 
 function procesarRiesgo(serie) {
   serie = serie.filter((x) => x && x.fecha && isFinite(x.valor)).sort((a, b) => a.fecha.localeCompare(b.fecha));
