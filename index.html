@@ -1956,14 +1956,15 @@ cargarMercado();
 // termina primero y no lo satura, y la pizarra/FOB entran limpias.
 // Y RECIÉN cuando terminan los granos, lanzamos las noticias (una atrás de otra,
 // sin ráfaga) para que nunca compitan por los proxies con la pizarra ni con Chicago.
+// Granos y noticias van por caminos SEPARADOS: antes las noticias esperaban a que
+// terminaran los granos, y cuando el FOB de la SAGyP tardaba, el Congreso y los
+// titulares quedaban "cargando" varios minutos. Con el puente propio ya no compiten.
+setTimeout(function () { cargarGranosAR().catch(function () {}); }, 2500);
 setTimeout(function () {
-  cargarGranosAR()
-    .catch(function () {})
-    .then(cargarUltimas)
-    .then(cargarNoticiasSemana)
-    .then(cargarCongreso)
-    .then(cargarReservasPrensa);
-}, 2500);
+  cargarCongreso().catch(function () {});
+  cargarReservasPrensa().catch(function () {});
+  cargarUltimas().catch(function () {}).then(cargarNoticiasSemana);
+}, 1500);
 cargarHistoriaDolar();
 // Render de respaldo: arma el resumen con lo que haya llegado, aunque alguna fuente tarde o falle
 setTimeout(renderResumen, 4500);
