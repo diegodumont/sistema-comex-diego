@@ -41,6 +41,14 @@
   .bandas-barra .m::after { content: ""; position: absolute; left: 50%; top: 15px; width: 2px; height: 16px; background: var(--ink); transform: translateX(-50%); }
   .bandas-barra .ext { position: absolute; top: 14px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); }
   .def code { font-family: 'Space Mono', monospace; font-size: 12px; background: #F3F1EA; padding: 1px 5px; border-radius: 3px; }
+  /* Reservas BCRA */
+  .res-card { grid-column: 1 / -1; }
+  .res-tabla { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .res-tabla th { text-align: left; padding: 6px 8px; font-family: 'Space Mono', monospace; font-size: 10px; text-transform: uppercase; color: var(--accent); border-bottom: 2px solid var(--ink); }
+  .res-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .res-tabla td.n { font-family: 'Space Mono', monospace; text-align: right; white-space: nowrap; }
+  .res-tabla th.n { text-align: right; }
+  .res-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; margin-top: 12px; }
   .footer-note { margin-top: 30px; font-size: 11px; color: var(--muted); text-align: center; }
 
   /* Calendario EEUU */
@@ -143,6 +151,14 @@
   </div>
 
   <div class="section">
+    <div class="section-title">Reservas internacionales del BCRA</div>
+    <div class="live-status" id="reservas-status">Consultando reservas y compras del BCRA…</div>
+    <div style="font-size:12px;color:var(--muted);margin:6px 0 12px;line-height:1.55;">Nivel de reservas brutas y compras de divisas del BCRA, desde la API oficial de estadísticas del BCRA (se publica con 2-3 días hábiles de demora). Las reservas <b>netas o líquidas</b> no tienen un dato oficial diario: abajo van las últimas estimaciones privadas publicadas en la prensa, con su fuente.</div>
+    <div class="grid" id="reservas-bcra"></div>
+    <div class="grid" id="reservas-prensa" style="margin-top:14px;"></div>
+  </div>
+
+  <div class="section">
     <div class="section-title">Riesgo país</div>
     <div class="grid" id="riesgo-pais"></div>
   </div>
@@ -215,7 +231,7 @@
     <div class="cal-grid" id="calendario-eeuu"></div>
   </div>
 
-  <div class="footer-note">Tipos de cambio, Bandas cambiarias (BCRA), Riesgo país, Normativa Comex y Mercado (petróleo, oro, bitcoin, euro-dólar y granos Chicago): consulta en vivo · Calendario EEUU: consenso y fecha en vivo (ForexFactory) la semana de cada publicación · Granos locales (BCR) e INDEC: enlace directo a la fuente oficial</div>
+  <div class="footer-note">Tipos de cambio, Bandas cambiarias y Reservas (BCRA), Riesgo país, Normativa Comex y Mercado (petróleo, oro, bitcoin, euro-dólar y granos Chicago): consulta en vivo · Calendario EEUU: consenso y fecha en vivo (ForexFactory) la semana de cada publicación · Granos locales (BCR) e INDEC: enlace directo a la fuente oficial</div>
 </div>
 
 <script>
@@ -232,7 +248,7 @@ document.getElementById("fecha-hoy").textContent = "Actualizado — " + new Date
 // ═════════════════════════════════════════════════════════════════════════════
 // ESTADO COMPARTIDO DEL PANEL + HELPERS (para el recuadro RESUMEN y para MERCADO)
 // ═════════════════════════════════════════════════════════════════════════════
-const PANEL = { dolares: null, dolarHist: null, riesgo: null, rem: null, mercado: null, eeuu: null, granosAR: null, brecha: null, tasas: null, normativa: null, indec: null, noticias: null, bandas: null };
+const PANEL = { dolares: null, dolarHist: null, riesgo: null, rem: null, mercado: null, eeuu: null, granosAR: null, brecha: null, tasas: null, normativa: null, indec: null, noticias: null, bandas: null, reservas: null };
 
 function pct(a, b) { return (b == null || b === 0 || a == null) ? null : Math.round(((a - b) / b) * 1000) / 10; }
 function pctAbs(v) { return v == null ? "—" : Math.abs(v).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + "%"; }
@@ -781,6 +797,10 @@ function renderResumen() {
       if (saldo && saldo.proyeccion) rb.push(`balanza comercial ${saldo.proyeccion.charAt(0).toLowerCase() + saldo.proyeccion.slice(1)}`);
       if (rb.length) bits.push(`Las <b>expectativas del mercado</b> (REM del BCRA, ${PANEL.rem.mesRem}): ${rb.join("; ")}.`);
     }
+    if (PANEL.reservas && PANEL.reservas.ok) {
+      const RV = PANEL.reservas, C = RV.compras;
+      bits.push(`Las <b>reservas brutas</b> del BCRA suman ${usdM(RV.nivel.valor)} (al ${fmtFechaCorta(RV.nivel.fecha)}), ${usdMSigned(RV.nivel.varMes)} frente al cierre del mes anterior. En ${C.anual.anio} el BCRA lleva compradas ${usdM(C.anual.total)} (${C.anual.desde}–${C.anual.hasta}${C.mesCerrado.completo ? "" : ", con datos hasta el " + fmtFechaCorta(C.ultimaFecha)})` + (C.mesCurso.ruedas ? ` y ${usdMSigned(C.mesCurso.total)} en lo que va de ${C.mesCurso.nombre.split(" ")[0].toLowerCase()}.` : "."));
+    }
     if (bits.length) S("Deuda, tasas y expectativas", bits.join(" "));
   }
 
@@ -1176,6 +1196,108 @@ async function cargarBandas() {
   }
 }
 cargarBandas();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RESERVAS INTERNACIONALES Y COMPRAS DEL BCRA
+// Fuente: API oficial de estadísticas del BCRA (serie 1 = reservas, serie 78 =
+// variación de reservas por compra de divisas), leída por la función del panel.
+// ─────────────────────────────────────────────────────────────────────────────
+function usdM(v, dec) {
+  if (v == null || !isFinite(v)) return "—";
+  return "US$ " + Number(v).toLocaleString("es-AR", { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 }) + " M";
+}
+function usdMSigned(v, dec) {
+  if (v == null || !isFinite(v)) return "—";
+  return (v > 0 ? "+" : v < 0 ? "−" : "") + usdM(Math.abs(v), dec);
+}
+function colorSigno(v) { return v == null ? "var(--muted)" : v > 0 ? "var(--pos)" : v < 0 ? "var(--neg)" : "var(--muted)"; }
+
+async function cargarReservas() {
+  const statusEl = document.getElementById("reservas-status");
+  const cont = document.getElementById("reservas-bcra");
+  const TOG = "this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'block' ? 'none' : 'block'";
+  try {
+    const r = await fetchTO("/.netlify/functions/indicadores-mensuales?seccion=reservas", 15000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.motivo || "sin datos");
+    PANEL.reservas = d;
+    const N = d.nivel, C = d.compras;
+    const dec = (v) => (Math.abs(v % 1) > 0.001 ? 1 : 0);
+
+    const filasUlt = C.ultimas.map((x) => `<tr><td>${fmtFechaCorta(x.fecha)}</td><td class="n" style="color:${colorSigno(x.valor)};">${usdMSigned(x.valor, dec(x.valor))}</td></tr>`).join("");
+    const varAnt = C.anual.mismoPeriodoAnt;
+
+    cont.innerHTML = `
+      <div class="card res-card">
+        <div class="label">Reservas internacionales brutas</div>
+        <div class="valor">${usdM(N.valor)}</div>
+        <div class="fecha-dato">Dato al ${fmtFechaCorta(N.fecha)} · Fuente: BCRA (API de estadísticas, serie 1)</div>
+        <div class="mkt-var" style="flex-wrap:wrap;">
+          <span><span class="k">vs ${N.fechaPrev ? fmtFechaCorta(N.fechaPrev) : "día anterior"}:</span> <b style="color:${colorSigno(N.varDia)};">${usdMSigned(N.varDia)}</b></span>
+          <span><span class="k">vs cierre del mes anterior${N.cierreMesAnt ? " (" + fmtFechaCorta(N.cierreMesAnt.fecha) + ")" : ""}:</span> <b style="color:${colorSigno(N.varMes)};">${usdMSigned(N.varMes)}</b></span>
+          <span><span class="k">en el año:</span> <b style="color:${colorSigno(N.varAnio)};">${usdMSigned(N.varAnio)}</b></span>
+        </div>
+
+        <div class="res-cols">
+          <div>
+            <div class="label" style="margin-bottom:4px;">Compras de divisas del BCRA</div>
+            <table class="res-tabla">
+              <thead><tr><th>Período</th><th class="n">Compras netas</th></tr></thead>
+              <tbody>
+                <tr><td><b>Acumulado ${C.anual.anio}</b> (${C.anual.desde}–${C.anual.hasta})${C.mesCerrado.completo ? "" : " *"}</td><td class="n"><b>${usdMSigned(C.anual.total)}</b></td></tr>
+                <tr><td style="color:var(--muted);">Mismo período ${C.anual.anio - 1}</td><td class="n" style="color:var(--muted);">${usdMSigned(varAnt)}</td></tr>
+                <tr><td><b>${C.mesCerrado.nombre}</b> (mes cerrado, ${C.mesCerrado.ruedas} ruedas)${C.mesCerrado.completo ? "" : " *"}</td><td class="n"><b>${usdMSigned(C.mesCerrado.total)}</b></td></tr>
+                <tr><td><b>${C.mesCurso.nombre}</b> (mes en curso, ${C.mesCurso.ruedas} ruedas)</td><td class="n"><b>${C.mesCurso.ruedas ? usdMSigned(C.mesCurso.total) : "sin datos aún"}</b></td></tr>
+              </tbody>
+            </table>
+            ${C.mesCerrado.completo ? "" : `<div style="font-size:11px;color:var(--muted);margin-top:6px;">* ${C.mesCerrado.nombre} todavía incompleto: el BCRA cargó datos hasta el ${fmtFechaCorta(C.ultimaFecha)}.</div>`}
+          </div>
+          <div>
+            <div class="label" style="margin-bottom:4px;">Últimas 7 ruedas publicadas</div>
+            <table class="res-tabla">
+              <thead><tr><th>Fecha</th><th class="n">Compra neta</th></tr></thead>
+              <tbody>${filasUlt}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="fecha-dato" style="margin-top:10px;">Compras: BCRA, serie 78 “Variación de reservas internacionales por compra de divisas” (millones de US$). Último dato publicado: ${fmtFechaCorta(C.ultimaFecha)}.</div>
+        <button class="toggle" onclick="${TOG}">¿Qué es esto? · Fuentes ▾</button>
+        <div class="def">Las <b>reservas brutas</b> son todos los activos externos del BCRA (divisas, oro, DEG, posición en el FMI), incluidos los que no son de libre disponibilidad (swap con China, encajes de depósitos en dólares, repos, etc.). Las <b>compras de divisas</b> son los dólares que el BCRA adquiere en el mercado de cambios (MLC); un valor negativo es venta. El BCRA informa el dato diario en el día, pero lo carga en su serie estadística con 2-3 días hábiles de demora; por eso las ruedas más recientes pueden aparecer primero en la prensa (más abajo).<br/><br/>
+        <a class="fuente" href="${d.fuentes.pagina}" target="_blank" rel="noreferrer">BCRA · Principales indicadores ↗</a> &nbsp;·&nbsp; <a class="fuente" href="${d.fuentes.api}" target="_blank" rel="noreferrer">BCRA · Catálogo de APIs ↗</a> &nbsp;·&nbsp; <a class="fuente" href="${d.fuentes.reservas}" target="_blank" rel="noreferrer">Serie 1 (reservas) ↗</a> &nbsp;·&nbsp; <a class="fuente" href="${d.fuentes.compras}" target="_blank" rel="noreferrer">Serie 78 (compras) ↗</a></div>
+      </div>`;
+    const ahora = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+    statusEl.textContent = "● Reservas y compras consultadas en vivo en la API del BCRA — " + ahora + "hs";
+    statusEl.className = "live-status live-ok";
+    renderResumen();
+  } catch (e) {
+    statusEl.textContent = "● No se pudo consultar la API del BCRA ahora mismo (" + ((e && e.message) || e) + ")";
+    statusEl.className = "live-status live-err";
+    const pv = PANEL.bandas; // las bandas traen también la página de principales indicadores
+    cont.innerHTML = `<div class="card res-card"><div class="label">Reservas internacionales</div><div class="fecha-dato" style="margin-top:6px;">Sin datos automáticos ahora. <a class="fuente" href="https://www.bcra.gob.ar/estadisticas-indicadores/" target="_blank" rel="noreferrer">Ver en el BCRA ↗</a></div></div>`;
+  }
+}
+cargarReservas();
+
+// Prensa: compras de los últimos días (antes de que el BCRA las cargue en su serie)
+// y estimaciones privadas de reservas netas/líquidas. Solo titulares con fuente y
+// enlace: el panel NO extrae números de la prensa.
+async function cargarReservasPrensa() {
+  const cont = document.getElementById("reservas-prensa");
+  if (!cont) return;
+  let compras = [], netas = [];
+  try { compras = await traerNoticias('("BCRA compró" OR "Banco Central compró" OR "el BCRA vendió") millones reservas', { dias: 5, max: 4 }); } catch (e) {}
+  try { netas = await traerNoticias('("reservas netas" OR "reservas líquidas") BCRA', { dias: 30, max: 5 }); } catch (e) {}
+  const bloque = (titulo, sub, items, vacio) => `
+    <div class="card">
+      <div class="label">${titulo}</div>
+      <div style="font-size:11.5px;color:var(--muted);margin:4px 0 2px;line-height:1.45;">${sub}</div>
+      ${items.length ? items.map(noticiaItemHTML).join("") : `<div style="font-size:12px;color:var(--muted);padding:8px 0;">${vacio}</div>`}
+    </div>`;
+  cont.innerHTML =
+    bloque("Compras de las últimas ruedas — prensa", "Lo que informa el BCRA en el día, según la prensa (todavía no cargado en su serie oficial).", compras, "Sin titulares de los últimos días.") +
+    bloque("Reservas netas / líquidas — estimaciones privadas", "No hay dato oficial diario: cada consultora usa su propia metodología (qué pasivos resta: swap con China, encajes, repos, deuda con el FMI). Compará siempre la misma fuente.", netas, "Sin estimaciones publicadas en el último mes.");
+}
 
 function procesarRiesgo(serie) {
   serie = serie.filter((x) => x && x.fecha && isFinite(x.valor)).sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -1818,7 +1940,8 @@ setTimeout(function () {
     .catch(function () {})
     .then(cargarUltimas)
     .then(cargarNoticiasSemana)
-    .then(cargarCongreso);
+    .then(cargarCongreso)
+    .then(cargarReservasPrensa);
 }, 2500);
 cargarHistoriaDolar();
 // Render de respaldo: arma el resumen con lo que haya llegado, aunque alguna fuente tarde o falle
