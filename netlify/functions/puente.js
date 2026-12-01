@@ -12,6 +12,7 @@
 //   - (www.)cac.bcr.com.ar             → pizarra Cámara Arbitral de Rosario
 //   - www.magyp.gob.ar                 → FOB oficial SAGyP
 //   - news.google.com                  → titulares (Google Noticias RSS)
+//   - www.bcra.gob.ar                  → bandas cambiarias (Principales indicadores)
 
 const HOSTS_PERMITIDOS = [
   "query1.finance.yahoo.com",
@@ -20,6 +21,8 @@ const HOSTS_PERMITIDOS = [
   "cac.bcr.com.ar",
   "www.magyp.gob.ar",
   "news.google.com",
+  "www.bcra.gob.ar",
+  "bcra.gob.ar",
 ];
 
 exports.handler = async function (event) {
