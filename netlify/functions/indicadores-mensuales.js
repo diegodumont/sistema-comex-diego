@@ -145,7 +145,11 @@ async function ipcba() {
 // ── 2) CAME — Ventas minoristas pyme ─────────────────────────────────────────
 const CAME_BASE = "https://www.redcame.org.ar";
 const latin1 = (buf) => buf.toString("latin1");
-const limpiar = (s) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ").trim();
+const ENT = { nbsp: " ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", ntilde: "ñ", Ntilde: "Ñ", uuml: "ü", amp: "&", quot: '"', laquo: "«", raquo: "»", ordm: "º", deg: "°" };
+const limpiar = (s) => s.replace(/<[^>]+>/g, " ")
+  .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n))
+  .replace(/&([A-Za-z]+);/g, (m, n) => (ENT[n] != null ? ENT[n] : " "))
+  .replace(/\s+/g, " ").trim();
 const num = (s) => parseFloat(String(s).replace(/\./g, "").replace(",", "."));
 const NEG = /(baj|cay|ca[ií]d|descend|retroce|disminu|contraj|merma|perdi|declin)/i;
 
@@ -188,7 +192,7 @@ async function came() {
   // Acumulado del año: "En lo que va del año, el retroceso acumulado es del 2%"
   let acumulado = null;
   const am = t.match(/(?:en lo que va del a[ñn]o|en los (?:primeros )?\w+ (?:primeros )?meses del a[ñn]o|acumulad[oa])[^.]{0,80}?([\d.,]+)\s*%/i);
-  if (am) acumulado = num(am[1]) * (NEG.test(am[0]) ? -1 : 1);
+  if (am) acumulado = num(am[1]) * (NEG.test(t.slice(Math.max(0, am.index - 60), am.index) + am[0]) ? -1 : 1);
 
   const sig = new Date(Date.UTC(anio, (mesIdx < 0 ? 0 : mesIdx) + 2, 1));
   return {
