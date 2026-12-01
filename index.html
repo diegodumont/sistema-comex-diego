@@ -1232,7 +1232,7 @@ async function cargarReservas() {
       <div class="card res-card">
         <div class="label">Reservas internacionales brutas</div>
         <div class="valor">${usdM(N.valor)}</div>
-        <div class="fecha-dato">Dato al ${fmtFechaCorta(N.fecha)} · Fuente: BCRA (API de estadísticas, serie 1)</div>
+        <div class="fecha-dato">Dato al ${fmtFechaCorta(N.fecha)} · Fuente: BCRA (API de estadísticas, serie 1) · ver nota (**) abajo</div>
         <div class="mkt-var" style="flex-wrap:wrap;">
           <span><span class="k">vs ${N.fechaPrev ? fmtFechaCorta(N.fechaPrev) : "día anterior"}:</span> <b style="color:${colorSigno(N.varDia)};">${usdMSigned(N.varDia)}</b></span>
           <span><span class="k">vs cierre del mes anterior${N.cierreMesAnt ? " (" + fmtFechaCorta(N.cierreMesAnt.fecha) + ")" : ""}:</span> <b style="color:${colorSigno(N.varMes)};">${usdMSigned(N.varMes)}</b></span>
@@ -1261,6 +1261,24 @@ async function cargarReservas() {
             </table>
           </div>
         </div>
+        ${(() => {
+          // Ruedas hábiles (lun-vie) posteriores al último dato oficial, hasta ayer. No descuenta feriados: es aproximado.
+          let n = 0, d = new Date(C.ultimaFecha + "T12:00:00");
+          const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+          while (true) { d = new Date(d.getTime() + 864e5); if (d >= hoy) break; const w = d.getDay(); if (w > 0 && w < 6) n++; }
+          return `<div style="margin-top:12px;padding:10px 12px;border-left:3px solid var(--accent);background:#FBFAF6;font-size:12.5px;line-height:1.5;color:var(--ink-soft);">
+            <b>Compras más recientes:</b> la serie oficial llega hasta el <b>${fmtFechaCorta(C.ultimaFecha)}</b>${n > 0 ? ` (faltan aprox. <b>${n} rueda${n > 1 ? "s" : ""}</b>, sin contar feriados)` : ""}. El BCRA informa la compra de cada día, el mismo día, en su cuenta oficial de X: <a class="fuente" href="https://x.com/BancoCentral_AR" target="_blank" rel="noreferrer">ver @BancoCentral_AR en x.com ↗</a> (placa diaria “#DataBCRA · Principales variables”, dato provisorio).
+          </div>`;
+        })()}
+        ${(() => {
+          // ¿El dato cae en los últimos días hábiles del mes o en los primeros del siguiente?
+          const f = new Date(N.fecha + "T12:00:00");
+          const finMes = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
+          const cerca = f.getDate() >= finMes - 3 || f.getDate() <= 3;
+          return `<div style="margin-top:10px;padding:10px 12px;border-left:3px solid ${cerca ? "var(--neg)" : "var(--line)"};background:#FBFAF6;font-size:12.5px;line-height:1.5;color:var(--ink-soft);">
+            <b>(**) Efecto fin de mes:</b> a fin de cada mes, por ajustes contables de los bancos (movimientos de sus encajes en dólares en el BCRA), las reservas brutas <b>bajan</b> y se <b>recomponen</b> al iniciar el mes siguiente. Conviene no leer esa caída como pérdida genuina de reservas.${cerca ? ` <b style="color:var(--neg);">El dato actual (${fmtFechaCorta(N.fecha)}) cae en esa ventana: tomalo con cuidado.</b>` : ""}
+          </div>`;
+        })()}
         <div class="fecha-dato" style="margin-top:10px;">Compras: BCRA, serie 78 “Variación de reservas internacionales por compra de divisas” (millones de US$). Último dato publicado: ${fmtFechaCorta(C.ultimaFecha)}.</div>
         <button class="toggle" onclick="${TOG}">¿Qué es esto? · Fuentes ▾</button>
         <div class="def">Las <b>reservas brutas</b> son todos los activos externos del BCRA (divisas, oro, DEG, posición en el FMI), incluidos los que no son de libre disponibilidad (swap con China, encajes de depósitos en dólares, repos, etc.). Las <b>compras de divisas</b> son los dólares que el BCRA adquiere en el mercado de cambios (MLC); un valor negativo es venta. El BCRA informa el dato diario en el día, pero lo carga en su serie estadística con 2-3 días hábiles de demora; por eso las ruedas más recientes pueden aparecer primero en la prensa (más abajo).<br/><br/>
@@ -1288,6 +1306,8 @@ async function cargarReservasPrensa() {
   let compras = [], netas = [];
   try { compras = await traerNoticias('("BCRA compró" OR "Banco Central compró" OR "el BCRA vendió") millones reservas', { dias: 5, max: 4 }); } catch (e) {}
   try { netas = await traerNoticias('("reservas netas" OR "reservas líquidas") BCRA', { dias: 30, max: 5 }); } catch (e) {}
+  let pagos = [];
+  try { pagos = await traerNoticias('(pago OR pagó OR vencimiento OR vencimientos OR desembolso) (deuda OR FMI OR bonistas OR Bopreal OR "organismos internacionales" OR repo OR bonos) reservas (BCRA OR Tesoro)', { dias: 10, max: 5 }); } catch (e) {}
   const bloque = (titulo, sub, items, vacio) => `
     <div class="card">
       <div class="label">${titulo}</div>
@@ -1296,6 +1316,7 @@ async function cargarReservasPrensa() {
     </div>`;
   cont.innerHTML =
     bloque("Compras de las últimas ruedas — prensa", "Lo que informa el BCRA en el día, según la prensa (todavía no cargado en su serie oficial).", compras, "Sin titulares de los últimos días.") +
+    bloque("Pagos de deuda y desembolsos — últimos 10 días", "Vencimientos (FMI, bonistas, Bopreal, organismos) y desembolsos o repos: mueven las reservas aunque el BCRA compre en el mercado.", pagos, "Sin novedades de pagos de deuda en los últimos días.") +
     bloque("Reservas netas / líquidas — estimaciones privadas", "No hay dato oficial diario: cada consultora usa su propia metodología (qué pasivos resta: swap con China, encajes, repos, deuda con el FMI). Compará siempre la misma fuente.", netas, "Sin estimaciones publicadas en el último mes.");
 }
 
