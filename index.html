@@ -1402,14 +1402,17 @@ cargarCalendarioIndec();
 // nuevo informe (fuente enlazada abajo).
 // ─────────────────────────────────────────────────────────────────────────────
 const IPCBA = {
-  mes: "Julio de 2026",
-  mensual: "2,9%",
-  acumuladoAnio: "19,4%",
-  interanual: "33,2%",
-  publicado: "7 de agosto de 2026",
-  proxima: "primeros días de septiembre de 2026 (dato de agosto)",
-  fuente: "https://www.estadisticaciudad.gob.ar/eyc/publicaciones/ipcba-indice-de-precios-al-consumidor-julio-de-2026/",
-  def: "El <b>IPCBA</b> mide la inflación en la Ciudad de Buenos Aires (lo elabora la Dirección General de Estadística y Censos porteña). Se difunde <b>antes</b> que el IPC nacional del INDEC, así que suele <b>anticipar</b> la tendencia de la inflación del país: es una señal temprana de cómo puede venir el dato nacional.",
+  // Último dato conocido: solo se usa si la lectura automática falla.
+  mes: "Octubre de 2026",
+  anio: 2026,
+  mensual: "1,9%",
+  acumuladoAnio: "26,1%",
+  interanual: "32,5%",
+  publicado: "6 de noviembre de 2026",
+  proxima: "primeros días de diciembre de 2026 (dato de noviembre)",
+  fuente: "https://www.estadisticaciudad.gob.ar/eyc/publicaciones/ipcba-ciudad-de-buenos-aires-octubre-de-2026/",
+  enVivo: false,
+  def: "El <b>IPCBA</b> mide la inflación en la Ciudad de Buenos Aires (lo elabora el Instituto de Estadística y Censos porteño). Se difunde <b>antes</b> que el IPC nacional del INDEC, así que suele <b>anticipar</b> la tendencia de la inflación del país: es una señal temprana de cómo puede venir el dato nacional.<br/><br/><b>Cómo se actualiza:</b> el panel lee solo la planilla oficial del banco de datos de la Ciudad (índice nivel general) cada vez que se abre: la variación mensual es la oficial; el acumulado del año y el interanual se calculan con el índice.",
 };
 
 function cargarIpcba() {
@@ -1417,11 +1420,12 @@ function cargarIpcba() {
   const d = IPCBA;
   cont.innerHTML = `
     <div class="card">
-      <div class="label">Último dato — ${d.mes} · publicado el ${d.publicado}</div>
+      <div class="label">Último dato — ${d.mes}${d.publicado ? " · publicado el " + d.publicado : ""}</div>
+      <div class="fecha-dato" style="color:${d.enVivo ? "var(--pos)" : "var(--muted)"};">${d.enVivo ? "● Leído automáticamente de la fuente oficial" : (d.motivo ? "● Último dato conocido (no se pudo leer la fuente ahora: " + d.motivo + ")" : "● Consultando la fuente oficial…")}</div>
       <div class="cal-fields" style="margin-top:12px;">
-        <div class="cal-field"><div class="k">Mensual</div><div class="v">${d.mensual}</div></div>
-        <div class="cal-field"><div class="k">Acumulado 2026</div><div class="v">${d.acumuladoAnio}</div></div>
-        <div class="cal-field"><div class="k">Interanual</div><div class="v">${d.interanual}</div></div>
+        <div class="cal-field"><div class="k">Mensual</div><div class="v">${d.mensual || "—"}</div></div>
+        <div class="cal-field"><div class="k">Acumulado ${d.anio || ""}</div><div class="v">${d.acumuladoAnio || "—"}</div></div>
+        <div class="cal-field"><div class="k">Interanual</div><div class="v">${d.interanual || "—"}</div></div>
       </div>
       <div class="cal-proxima" style="margin-top:14px;">Próxima publicación: <b class="cal-fecha">${d.proxima}</b></div>
       <div class="fecha-dato" style="margin-top:6px;">Fuente: <a class="fuente" href="${d.fuente}" target="_blank" rel="noreferrer">DGEyC · Estadística Ciudad de Buenos Aires ↗</a></div>
@@ -1437,14 +1441,17 @@ cargarIpcba();
 // cada mes con el nuevo informe.
 // ─────────────────────────────────────────────────────────────────────────────
 const CAME = {
-  mes: "Julio de 2026",
-  mensual: "−2,1%",
-  acumuladoAnio: "−2,7%",
-  interanual: "−3,8%",
-  publicado: "9 de agosto de 2026",
-  proxima: "primeros días de septiembre de 2026 (dato de agosto)",
-  fuente: "https://www.redcame.org.ar/novedades",
-  def: "Índice de <b>Ventas Minoristas Pyme</b> que elabora la CAME (Confederación Argentina de la Mediana Empresa). Mide, mes a mes, cómo evoluciona el consumo en los comercios pyme de todo el país: es un termómetro directo de la actividad y el bolsillo. Un valor negativo indica caída de ventas frente al período comparado.",
+  // Último dato conocido: solo se usa si la lectura automática falla.
+  mes: "Octubre de 2026",
+  anio: 2026,
+  mensual: "0,3%",
+  acumuladoAnio: "−2,0%",
+  interanual: "−1,6%",
+  publicado: "8 de noviembre de 2026",
+  proxima: "primeros días de diciembre de 2026 (dato de noviembre)",
+  fuente: "https://www.redcame.org.ar/novedades/574311215/las-ventas-minoristas-pyme-bajaron-16-interanual-en-octubre",
+  enVivo: false,
+  def: "Índice de <b>Ventas Minoristas Pyme</b> que elabora la CAME (Confederación Argentina de la Mediana Empresa). Mide, mes a mes, cómo evoluciona el consumo en los comercios pyme de todo el país: es un termómetro directo de la actividad y el bolsillo. Un valor negativo indica caída de ventas frente al período comparado.<br/><br/><b>Cómo se actualiza:</b> el panel busca solo el último comunicado de CAME y toma de su texto la variación interanual, la mensual y el acumulado del año.",
 };
 
 function cargarCame() {
@@ -1453,11 +1460,12 @@ function cargarCame() {
   const d = CAME;
   cont.innerHTML = `
     <div class="card">
-      <div class="label">Último dato — ${d.mes} · publicado el ${d.publicado}</div>
+      <div class="label">Último dato — ${d.mes}${d.publicado ? " · publicado el " + d.publicado : ""}</div>
+      <div class="fecha-dato" style="color:${d.enVivo ? "var(--pos)" : "var(--muted)"};">${d.enVivo ? "● Leído automáticamente de la fuente oficial" : (d.motivo ? "● Último dato conocido (no se pudo leer la fuente ahora: " + d.motivo + ")" : "● Consultando la fuente oficial…")}</div>
       <div class="cal-fields" style="margin-top:12px;">
-        <div class="cal-field"><div class="k">Mensual</div><div class="v">${d.mensual}</div></div>
-        <div class="cal-field"><div class="k">Acumulado 2026</div><div class="v">${d.acumuladoAnio}</div></div>
-        <div class="cal-field"><div class="k">Interanual</div><div class="v">${d.interanual}</div></div>
+        <div class="cal-field"><div class="k">Mensual</div><div class="v">${d.mensual || "—"}</div></div>
+        <div class="cal-field"><div class="k">Acumulado ${d.anio || ""}</div><div class="v">${d.acumuladoAnio || "—"}</div></div>
+        <div class="cal-field"><div class="k">Interanual</div><div class="v">${d.interanual || "—"}</div></div>
       </div>
       <div class="cal-proxima" style="margin-top:14px;">Próxima publicación: <b class="cal-fecha">${d.proxima}</b></div>
       <div class="fecha-dato" style="margin-top:6px;">Fuente: <a class="fuente" href="${d.fuente}" target="_blank" rel="noreferrer">CAME · Índice de Ventas Minoristas Pyme ↗</a></div>
@@ -1466,6 +1474,31 @@ function cargarCame() {
     </div>`;
 }
 cargarCame();
+
+// IPCBA y CAME en vivo: la función del servidor lee la planilla oficial de la
+// Ciudad y el último comunicado de CAME. Si algo falla, queda el último dato conocido.
+async function cargarMensuales() {
+  let data = null, err = null;
+  try {
+    const r = await fetchTO("/.netlify/functions/indicadores-mensuales", 15000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json();
+  } catch (e) { err = String((e && e.message) || e); }
+  const aplicar = (obj, d) => {
+    if (d && d.ok) {
+      ["mes", "anio", "mensual", "acumuladoAnio", "interanual", "publicado", "proxima", "fuente"].forEach((k) => { if (d[k] != null) obj[k] = d[k]; });
+      obj.enVivo = true; obj.motivo = null;
+    } else {
+      obj.enVivo = false; obj.motivo = (d && d.motivo) || err || "sin respuesta";
+    }
+  };
+  aplicar(IPCBA, data && data.ipcba);
+  aplicar(CAME, data && data.came);
+  cargarIpcba();
+  cargarCame();
+  renderResumen();
+}
+cargarMensuales();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Noticias de la semana — auto-curadas por tema (Google Noticias RSS, en vivo).
